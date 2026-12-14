@@ -39,3 +39,6 @@ Output is written below `./nxos-pre-change/<timestamp>/` by default:
 
 The browser-friendly command documentation is in
 [`docs/cisco-nxos-pre-change.html`](docs/cisco-nxos-pre-change.html).
+
+GitHub Pages:
+<https://christopherwhull.github.io/cisco-switch-precheck/cisco-nxos-pre-change.html>
