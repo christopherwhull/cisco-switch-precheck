@@ -94,7 +94,9 @@ By default, output is written below `/tmp/reports/<timestamp>/`. Use `-o` to
 choose another output root.
 
 Options: `-o` output root, `-u` SSH user, `-p` SSH port, `-f` switch file,
-`-B` skip the broadcast ping, `-n` skip reverse DNS lookups.
+`-B` skip the broadcast ping, `-n` skip reverse DNS lookups,
+`-c <core>[,<core>]` core switches do the ping and supply ARP, `-C nxos|ios`
+core platform.
 
 - One directory per target switch
 - `modules/module-<slot>/` for each detected module
@@ -146,6 +148,21 @@ Files written in each switch directory:
   CDP/LLDP neighbor.
 - `trunk-macs.txt` / `trunk-macs.csv` list every MAC/device learned on a trunk
   port.
+
+### Core switches do the ARP population
+
+Access switches usually have no VLAN interfaces, so they can't ping their
+subnets and have no ARP for their hosts. Name the core switch(es) with `-c`:
+
+```bash
+./cisco-ios-pre-change.sh -c core1,core2 -C nxos -f ios-switches.txt
+```
+
+Before any switch is collected, each core pings its VLAN subnets (all VRFs),
+then its ARP for every VRF is saved in `core-arp/<core>/`. That ARP is merged
+into every switch's endpoint table, so a MAC on an access port gets its IP and
+DNS name from the core. When cores are given, the target switches don't ping.
+`-C` sets the core platform when it differs from the script's (default: same).
 
 The helper runs offline, so it can also rebuild the tables for an older report:
 `./cisco-endpoint-table.sh /tmp/reports/<timestamp>/<switch>`

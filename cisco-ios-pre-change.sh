@@ -11,6 +11,12 @@
 #   -u <username>   SSH username (default: current user)
 #   -p <port>       SSH port (default: 22)
 #   -f <file>       Read switch hostnames from a file
+#   -c <core>       Core switch(es) that do the broadcast ping and supply ARP
+#                   for every switch's endpoint table. Repeat or comma-separate.
+#                   When given, the target switches do not ping.
+#   -C <platform>   Core platform: nxos or ios (default: ios)
+#   -B              Skip the broadcast ping of VLAN SVI subnets
+#   -n              Skip reverse DNS lookups of ARP IP addresses
 #   -h              Show help
 
 set -u
@@ -20,17 +26,26 @@ OUT_BASE="/tmp/ios-reports"
 SSH_USER=""
 SSH_PORT="22"
 SWITCH_FILE=""
+DO_PING=1
+CORES=()
+CORE_PLATFORM="ios"
+DNS_FLAG=""
+HELPER="$(cd "$(dirname "$0")" && pwd)/cisco-endpoint-table.sh"
 
 usage() {
-    sed -n '3,18p' "$0"
+    sed -n '3,20p' "$0"
 }
 
-while getopts ":o:u:p:f:Bnh" opt; do
+while getopts ":o:u:p:f:Bnc:C:h" opt; do
     case "$opt" in
         o) OUT_BASE="$OPTARG" ;;
         u) SSH_USER="$OPTARG" ;;
         p) SSH_PORT="$OPTARG" ;;
         f) SWITCH_FILE="$OPTARG" ;;
+        B) DO_PING=0 ;;
+        n) DNS_FLAG="-n" ;;
+        c) IFS=',' read -r -a _C <<< "$OPTARG"; CORES+=("${_C[@]}") ;;
+        C) CORE_PLATFORM="$OPTARG" ;;
         h)
             usage
             exit 0
@@ -48,6 +63,11 @@ while getopts ":o:u:p:f:Bnh" opt; do
     esac
 done
 shift $((OPTIND - 1))
+
+case "$CORE_PLATFORM" in
+    nxos|ios) ;;
+    *) echo "Core platform must be nxos or ios: $CORE_PLATFORM" >&2; exit 1 ;;
+esac
 
 TARGETS=("$@")
 
@@ -186,6 +206,69 @@ dir flash:
 dir bootflash:
 "
 
+# ---- Broadcast ping and core ARP (shared by core switches and targets) ----
+safe_name() { printf '%s' "$1" | tr '/:*?\"<>|\\' '___________'; }
+
+# broadcast_ping <host> <ios|nxos> <dir>
+# Ping the broadcast address of every up VLAN SVI subnet, in its VRF.
+broadcast_ping() {
+    local host="$1" plat="$2" dir="$3" ipcmd ipf n=0 IFC VRF BCAST PCMD
+    mkdir -p "$dir"
+    if [ "$plat" = "nxos" ]; then ipcmd="show ip interface vrf all"; else ipcmd="show ip interface"; fi
+    ipf="$dir/$(printf '%s' "$ipcmd" | sed 's/[^A-Za-z0-9_.-]/_/g').txt"
+    run_ios_command "$host" "broadcast-ping-interfaces" "$ipcmd" "$ipf"
+    while read -r IFC VRF BCAST; do
+        [ -n "$BCAST" ] || continue
+        if [ "$plat" = "nxos" ]; then
+            PCMD="ping $BCAST count 2 timeout 1"
+            [ "$VRF" = "-" ] || PCMD="ping $BCAST vrf $VRF count 2 timeout 1"
+        else
+            PCMD="ping $BCAST repeat 2 timeout 1"
+            [ "$VRF" = "-" ] || PCMD="ping vrf $VRF $BCAST repeat 2 timeout 1"
+        fi
+        run_ios_command "$host" "ping_$IFC" "$PCMD" "$dir/ping_${IFC}_${BCAST}.txt"
+        n=$((n + 1))
+    done <<PINGEOF
+$(bash "$HELPER" --vlan-broadcasts "$plat" "$ipf")
+PINGEOF
+    printf 'Bcast ping: %s pinged %d VLAN subnet(s)\n' "$host" "$n" >> "$RUN_SUMMARY"
+    sleep 2
+}
+
+# collect_arp_all_vrfs <host> <ios|nxos> <dir>
+collect_arp_all_vrfs() {
+    local host="$1" plat="$2" dir="$3" vrf
+    mkdir -p "$dir"
+    if [ "$plat" = "nxos" ]; then
+        run_ios_command "$host" "show_ip_arp_vrf_all" "show ip arp vrf all" "$dir/show_ip_arp_vrf_all.txt"
+        return
+    fi
+    run_ios_command "$host" "show_ip_arp" "show ip arp" "$dir/show_ip_arp.txt"
+    run_ios_command "$host" "show_vrf_brief" "show vrf brief" "$dir/show_vrf_brief.txt"
+    for vrf in $(awk 'NR > 1 && NF >= 2 && $1 != "Name" && $0 ~ /^  [^ ]/ {print $1}' \
+                 "$dir/show_vrf_brief.txt" 2>/dev/null | sort -u); do
+        run_ios_command "$host" "show_ip_arp_vrf_$vrf" "show ip arp vrf $vrf" "$dir/show_ip_arp_vrf_${vrf}.txt"
+    done
+}
+
+# Core switches ping their SVI subnets first; their ARP tables then feed
+# every switch's endpoint table (IP and DNS for MACs on access switches).
+CORE_ARP_ARGS=()
+if [ "${#CORES[@]}" -gt 0 ]; then
+    printf 'Cores     : %s (%s)\n\n' "${CORES[*]}" "$CORE_PLATFORM" >> "$RUN_SUMMARY"
+    for CORE in "${CORES[@]}"; do
+        CORE_DIR="${OUT_DIR}/core-arp/$(safe_name "$CORE")"
+        echo "[$CORE] Core switch: broadcast ping and ARP collection..."
+        if [ "$DO_PING" -eq 1 ] && [ -r "$HELPER" ]; then
+            broadcast_ping "$CORE" "$CORE_PLATFORM" "$CORE_DIR/broadcast-ping"
+        fi
+        collect_arp_all_vrfs "$CORE" "$CORE_PLATFORM" "$CORE_DIR"
+        for F in "$CORE_DIR"/show_ip_arp*.txt; do
+            [ -s "$F" ] && CORE_ARP_ARGS+=(-a "$F")
+        done
+    done
+fi
+
 for HOST in "${TARGETS[@]}"; do
     [ -n "$HOST" ] || continue
 
@@ -196,25 +279,9 @@ for HOST in "${TARGETS[@]}"; do
     echo "[$HOST] Starting pre-change collection..."
     printf '[%s]\nSwitch : %s\n' "$(date '+%F %T %Z')" "$HOST" >> "$RUN_SUMMARY"
 
-    # Broadcast-ping each up VLAN SVI subnet so ARP and MAC tables are
-    # populated before they are collected. Hosts that ignore broadcast ICMP
-    # still answer the switch's ARP for the reply, if any is sent.
-    if [ "$DO_PING" -eq 1 ] && [ -r "$HELPER" ]; then
-        mkdir -p "$SWITCH_DIR/broadcast-ping"
-        IPIF_FILE="$SWITCH_DIR/broadcast-ping/show_ip_interface.txt"
-        run_ios_command "$HOST" "broadcast-ping-interfaces" "show ip interface" "$IPIF_FILE"
-        PINGS=0
-        while read -r IFC VRF BCAST; do
-            [ -n "$BCAST" ] || continue
-            if [ "$VRF" = "-" ]; then PCMD="ping $BCAST repeat 2 timeout 1"; else PCMD="ping vrf $VRF $BCAST repeat 2 timeout 1"; fi
-            run_ios_command "$HOST" "ping_$IFC" "$PCMD" \
-                "$SWITCH_DIR/broadcast-ping/ping_${IFC}_${BCAST}.txt"
-            PINGS=$((PINGS + 1))
-        done <<PINGEOF
-$(bash "$HELPER" --vlan-broadcasts ios "$IPIF_FILE")
-PINGEOF
-        echo "Bcast ping: $PINGS VLAN subnet(s)" >> "$RUN_SUMMARY"
-        sleep 2
+    # Each switch pings its own SVIs only when no core switches were given.
+    if [ "$DO_PING" -eq 1 ] && [ "${#CORES[@]}" -eq 0 ] && [ -r "$HELPER" ]; then
+        broadcast_ping "$HOST" "ios" "$SWITCH_DIR/broadcast-ping"
     fi
 
     while IFS= read -r COMMAND; do
@@ -243,7 +310,7 @@ EOF
     done
 
     if [ -r "$HELPER" ]; then
-        bash "$HELPER" $DNS_FLAG "$SWITCH_DIR" | tee -a "$RUN_SUMMARY" | sed "s/^/[$HOST] /"
+        bash "$HELPER" $DNS_FLAG ${CORE_ARP_ARGS[@]+"${CORE_ARP_ARGS[@]}"} "$SWITCH_DIR" | tee -a "$RUN_SUMMARY" | sed "s/^/[$HOST] /"
     fi
 
     echo "Output   : $SWITCH_DIR" >> "$RUN_SUMMARY"

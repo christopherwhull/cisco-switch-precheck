@@ -51,6 +51,8 @@ th { background: #f6f8fa; }
 <tr><td><code>-u &lt;username&gt;</code></td><td>SSH username</td></tr>
 <tr><td><code>-p &lt;port&gt;</code></td><td>SSH port (default 22)</td></tr>
 <tr><td><code>-f &lt;file&gt;</code></td><td>Read switch hostnames from a file</td></tr>
+<tr><td><code>-c &lt;core&gt;</code></td><td>Core switch(es) that do the broadcast ping and supply ARP for every switch's endpoint table. Repeat or comma-separate. When given, the target switches do not ping.</td></tr>
+<tr><td><code>-C &lt;platform&gt;</code></td><td>Core platform: <code>nxos</code> or <code>ios</code> (default: the script's own platform)</td></tr>
 <tr><td><code>-B</code></td><td>Skip the broadcast ping of VLAN SVI subnets</td></tr>
 <tr><td><code>-n</code></td><td>Skip reverse DNS lookups of ARP IP addresses</td></tr>
 </tbody>
@@ -68,7 +70,10 @@ th { background: #f6f8fa; }
 <tr><td><code>broadcast-ping/</code></td><td>SVI address list and the output of each ping</td></tr>
 </tbody>
 </table>
-<p>The helper reads saved files only, so it can rebuild the tables for an older report: <code>./cisco-endpoint-table.sh &lt;report&gt;/&lt;switch&gt;</code></p>
+<h3>Core switches do the ARP population</h3>
+<p>Access switches usually have no VLAN interfaces, so they cannot ping their subnets and have no ARP for their hosts. With <code>-c core1,core2</code> the core switches do it instead. Before any switch is collected, each core pings its VLAN subnets (all VRFs) and its ARP for every VRF is collected into <code>core-arp/&lt;core&gt;/</code>. That ARP is merged into every switch's endpoint table, so a MAC on an access port gets its IP and DNS name from the core. Use <code>-C</code> when the cores run a different platform from the script.</p>
+<pre><code>./cisco-ios-pre-change.sh -c core1,core2 -C nxos -f ios-switches.txt</code></pre>
+<p>The helper reads saved files only, so it can rebuild the tables for an older report: <code>./cisco-endpoint-table.sh [-a core-arp/&lt;core&gt;/show_ip_arp_vrf_all.txt] &lt;report&gt;/&lt;switch&gt;</code></p>
 
 <h2>Output</h2>
 <pre><code>/tmp/ios-reports/

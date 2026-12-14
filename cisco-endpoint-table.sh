@@ -5,11 +5,12 @@
 # Works on NX-OS and IOS/IOS-XE output; runs locally, sends nothing to the switch.
 #
 # Usage:
-#   ./cisco-endpoint-table.sh [-n] <switch_report_dir>
+#   ./cisco-endpoint-table.sh [-n] [-a <arp_file>]... <switch_report_dir>
 #   ./cisco-endpoint-table.sh --vlan-broadcasts ios|nxos <show_ip_interface_file>
 #
 # Options:
-#   -n   Skip reverse DNS lookups of ARP IP addresses
+#   -n             Skip reverse DNS lookups of ARP IP addresses
+#   -a <arp_file>  Extra ARP output to merge, e.g. from core switches (repeatable)
 #
 # Writes into <switch_report_dir>:
 #   endpoints.txt / endpoints.csv     MAC, IP, DNS name, VLAN, SVI, Cisco port,
@@ -75,10 +76,18 @@ fi
 
 # ---------------------------------------------------------------- tables
 DO_DNS=1
-if [ "${1:-}" = "-n" ]; then DO_DNS=0; shift; fi
+EXTRA_ARP=()
+while getopts ":na:" opt; do
+    case "$opt" in
+        n) DO_DNS=0 ;;
+        a) EXTRA_ARP+=("$OPTARG") ;;
+        *) sed -n '3,23p' "$0" >&2; exit 1 ;;
+    esac
+done
+shift $((OPTIND - 1))
 DIR="${1:-}"
 if [ -z "$DIR" ] || [ ! -d "$DIR" ]; then
-    sed -n '3,22p' "$0" >&2
+    sed -n '3,23p' "$0" >&2
     exit 1
 fi
 
@@ -90,15 +99,19 @@ pick() {
     done
 }
 
-# ARP from every VRF: NX-OS "vrf all", or IOS global plus one file per VRF.
-ARP=""
+# ARP from every VRF (NX-OS "vrf all", or IOS global plus one file per VRF),
+# plus any core-switch ARP passed with -a.
+ARP_ALL="$DIR/.arp-all.tmp"
 if [ -s "$DIR/show_ip_arp_vrf_all.txt" ]; then
-    ARP="$DIR/show_ip_arp_vrf_all.txt"
+    cat "$DIR/show_ip_arp_vrf_all.txt" > "$ARP_ALL"
 else
-    ARP_ALL="$DIR/.arp-all.tmp"
     cat "$DIR"/show_ip_arp.txt "$DIR"/show_ip_arp_vrf_*.txt "$DIR"/show_arp.txt 2>/dev/null > "$ARP_ALL"
-    [ -s "$ARP_ALL" ] && ARP="$ARP_ALL"
 fi
+for F in ${EXTRA_ARP[@]+"${EXTRA_ARP[@]}"}; do
+    [ -r "$F" ] && cat "$F" >> "$ARP_ALL"
+done
+ARP=""
+[ -s "$ARP_ALL" ] && ARP="$ARP_ALL"
 MAC="$(pick show_mac_address-table_dynamic.txt show_mac_address-table.txt show_mac-address-table.txt)"
 # Use whichever MAC file actually holds entries (old/new IOS syntax).
 for f in show_mac_address-table.txt show_mac-address-table.txt show_mac_address-table_dynamic.txt; do

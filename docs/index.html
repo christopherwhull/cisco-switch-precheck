@@ -168,6 +168,8 @@ dist-sw1.example.com</code></pre>
       <tr><td><code>-u &lt;username&gt;</code></td><td>SSH username. Default: the current local user</td></tr>
       <tr><td><code>-p &lt;port&gt;</code></td><td>SSH port. Default: <code>22</code></td></tr>
       <tr><td><code>-f &lt;file&gt;</code></td><td>Read switch hostnames from a text file</td></tr>
+      <tr><td><code>-c &lt;core&gt;</code></td><td>Core switch(es) that do the broadcast ping and supply ARP (IP and DNS) for every switch's endpoint table. Repeat or comma-separate. Target switches then do not ping.</td></tr>
+      <tr><td><code>-C &lt;platform&gt;</code></td><td>Core platform: <code>nxos</code> or <code>ios</code> (default: the script's own platform)</td></tr>
       <tr><td><code>-B</code></td><td>Skip the broadcast ping of VLAN SVI subnets</td></tr>
       <tr><td><code>-n</code></td><td>Skip reverse DNS lookups of ARP IP addresses</td></tr>
       <tr><td><code>-h</code></td><td>Display script help</td></tr>
@@ -185,7 +187,7 @@ dist-sw1.example.com</code></pre>
     <li>Runs read-only NX-OS <code>show</code> commands.</li>
     <li>Detects numeric module slots from <code>show module</code>.</li>
     <li>Collects module-specific status, environment, and diagnostic output.</li>
-    <li>Broadcast-pings each up VLAN SVI subnet, in its VRF, to populate ARP and MAC (skip with <code>-B</code>).</li>
+    <li>Broadcast-pings each up VLAN SVI subnet, in its VRF, to populate ARP and MAC (skip with <code>-B</code>). With <code>-c</code>, the core switches do the ping once at the start and their ARP (all VRFs) is merged into every switch's endpoint table.</li>
     <li>Collects IP interfaces, IPv4/IPv6 routes and ARP for every VRF, and the MAC address table.</li>
     <li>Collects port UP/DOWN state and interface error counters.</li>
     <li>Collects logging locations and SNMP configuration, including community strings when returned.</li>
@@ -209,6 +211,7 @@ dist-sw1.example.com</code></pre>
         ├── arp-dns.txt
         ├── broadcast-ping/
         └── modules/
+    core-arp/&lt;core&gt;/   (with -c: core ping output and ARP for every VRF)
             └── module-&lt;slot&gt;/
                 ├── show_module_&lt;slot&gt;.txt
                 ├── show_module_&lt;slot&gt;_status.txt

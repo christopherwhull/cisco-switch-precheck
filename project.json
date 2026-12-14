@@ -32,7 +32,7 @@
     },
     {
       "file": "cisco-endpoint-table.sh",
-      "purpose": "Build endpoint (ARP/MAC/DNS/port/neighbor) and trunk MAC tables from a switch report directory; called by both pre-change scripts"
+      "purpose": "Build endpoint (ARP/MAC/DNS/port/neighbor) and trunk MAC tables from a switch report directory; called by both pre-change scripts; -a merges core-switch ARP"
     }
   ],
   "inputs": [
@@ -42,6 +42,7 @@
   "outputs": [
     "/tmp/reports/<timestamp>/<switch>/show_*.txt",
     "<switch>/endpoints.txt|csv, trunk-macs.txt|csv, arp-dns.txt, broadcast-ping/",
+    "core-arp/<core>/ (with -c): core broadcast-ping output and ARP for every VRF",
     "summary.txt, command-history.txt, collection.log",
     "nxos-comparison/... summary.txt, comparison.html, diffs"
   ],
