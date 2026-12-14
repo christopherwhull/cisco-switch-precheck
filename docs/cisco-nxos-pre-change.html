@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cisco NX-OS Pre-Change Baseline</title>
+<style>
+  body { max-width: 960px; margin: 32px auto; padding: 0 24px 48px;
+         color: #1f2328; background: #fff;
+         font: 16px/1.6 -apple-system, "Segoe UI", Calibri, Helvetica, Arial, sans-serif; }
+  h1, h2 { color: #1f3864; }
+  code, pre { font-family: Consolas, "SFMono-Regular", Menlo, monospace; }
+  code { background: #f6f8fa; border: 1px solid #d1d9e0; border-radius: 4px;
+         padding: 1px 5px; }
+  pre { background: #f6f8fa; border: 1px solid #d1d9e0; border-radius: 6px;
+        padding: 14px 16px; overflow-x: auto; }
+  pre code { background: none; border: 0; padding: 0; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; vertical-align: top; padding: 8px 10px;
+           border: 1px solid #d1d9e0; }
+  th { background: #f6f8fa; }
+</style>
+</head>
+<body>
+<h1>Cisco NX-OS Pre-Change Baseline</h1>
+<p><code>cisco-nxos-pre-change.sh</code> establishes a read-only baseline from
+one or more switches and supports chassis with multiple modules.</p>
+
+<h2>Commands sent to every switch</h2>
+<p>Each SSH command starts with <code>terminal length 0</code>, so NX-OS
+does not paginate output.</p>
+<table>
+  <thead><tr><th>Purpose</th><th>NX-OS command</th></tr></thead>
+  <tbody>
+    <tr><td>Switch clock</td><td><code>show clock</code></td></tr>
+    <tr><td>Hostname</td><td><code>show hostname</code></td></tr>
+    <tr><td>Software and hardware</td><td><code>show version</code></td></tr>
+    <tr><td>Inventory</td><td><code>show inventory</code></td></tr>
+    <tr><td>Module summary</td><td><code>show module</code></td></tr>
+    <tr><td>All environment data</td><td><code>show environment</code></td></tr>
+    <tr><td>Temperature</td><td><code>show environment temperature</code></td></tr>
+    <tr><td>Power</td><td><code>show environment power</code></td></tr>
+    <tr><td>Fans</td><td><code>show environment fan</code></td></tr>
+    <tr><td>Features</td><td><code>show feature</code></td></tr>
+    <tr><td>Uptime</td><td><code>show system uptime</code></td></tr>
+    <tr><td>CPU</td><td><code>show processes cpu sorted</code></td></tr>
+    <tr><td>Memory</td><td><code>show processes memory</code></td></tr>
+    <tr><td>Interface status</td><td><code>show interface status</code></td></tr>
+    <tr><td>Interface summary</td><td><code>show interface brief</code></td></tr>
+    <tr><td>Interface errors</td><td><code>show interface counters errors</code></td></tr>
+    <tr><td>Port channels</td><td><code>show port-channel summary</code></td></tr>
+    <tr><td>LACP neighbors</td><td><code>show lacp neighbor</code></td></tr>
+    <tr><td>VPC</td><td><code>show vpc brief</code></td></tr>
+    <tr><td>Spanning tree</td><td><code>show spanning-tree summary</code></td></tr>
+    <tr><td>CDP neighbors</td><td><code>show cdp neighbors detail</code></td></tr>
+    <tr><td>LLDP neighbors</td><td><code>show lldp neighbors detail</code></td></tr>
+    <tr><td>Recent logs</td><td><code>show logging last 250</code></td></tr>
+    <tr><td>System redundancy</td><td><code>show system redundancy status</code></td></tr>
+    <tr><td>MAC address count</td><td><code>show mac address-table count</code></td></tr>
+    <tr><td>Routing summary</td><td><code>show ip route summary</code></td></tr>
+    <tr><td>VRFs</td><td><code>show vrf</code></td></tr>
+  </tbody>
+</table>
+
+<h2>Commands sent for each detected module</h2>
+<p>The script extracts numeric first-column slot numbers from
+<code>show module</code>. For every detected slot <code>&lt;slot&gt;</code>,
+it sends:</p>
+<pre><code>show module &lt;slot&gt;
+show module &lt;slot&gt; status
+show module &lt;slot&gt; details
+show environment module &lt;slot&gt;
+show diagnostic result module &lt;slot&gt;</code></pre>
+
+<h2>Example</h2>
+<p>If <code>show module</code> returns slots 1 and 2, module output is collected
+under <code>modules/module-1/</code> and <code>modules/module-2/</code> for the
+switch. Global output is stored in the switch directory.</p>
+</body>
+</html>
