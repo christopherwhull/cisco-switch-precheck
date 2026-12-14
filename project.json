@@ -2,7 +2,7 @@
   "_about": "Machine-readable description of this project and its peer projects. Keep in sync across the suite.",
   "name": "cisco-switch-precheck",
   "title": "Cisco switch pre-change baseline and comparison",
-  "description": "Collects a read-only pre-change baseline from Cisco NX-OS and IOS/IOS-XE switches over SSH, and compares before/after NX-OS reports.",
+  "description": "Collects a pre-change baseline (all VRFs, endpoint and trunk MAC tables with DNS names) from Cisco NX-OS and IOS/IOS-XE switches over SSH, and compares before/after NX-OS reports.",
   "suite": "Network operations tools (F5, Cisco switches, Cisco wireless, SolarWinds)",
   "role_in_suite": "consumer",
   "author": "Christopher Hull",
@@ -29,6 +29,10 @@
     {
       "file": "cisco-nxos-compare.sh",
       "purpose": "Compare two NX-OS baseline reports, every switch in both by default"
+    },
+    {
+      "file": "cisco-endpoint-table.sh",
+      "purpose": "Build endpoint (ARP/MAC/DNS/port/neighbor) and trunk MAC tables from a switch report directory; called by both pre-change scripts"
     }
   ],
   "inputs": [
@@ -37,6 +41,7 @@
   ],
   "outputs": [
     "/tmp/reports/<timestamp>/<switch>/show_*.txt",
+    "<switch>/endpoints.txt|csv, trunk-macs.txt|csv, arp-dns.txt, broadcast-ping/",
     "summary.txt, command-history.txt, collection.log",
     "nxos-comparison/... summary.txt, comparison.html, diffs"
   ],

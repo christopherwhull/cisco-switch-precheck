@@ -168,14 +168,16 @@ dist-sw1.example.com</code></pre>
       <tr><td><code>-u &lt;username&gt;</code></td><td>SSH username. Default: the current local user</td></tr>
       <tr><td><code>-p &lt;port&gt;</code></td><td>SSH port. Default: <code>22</code></td></tr>
       <tr><td><code>-f &lt;file&gt;</code></td><td>Read switch hostnames from a text file</td></tr>
+      <tr><td><code>-B</code></td><td>Skip the broadcast ping of VLAN SVI subnets</td></tr>
+      <tr><td><code>-n</code></td><td>Skip reverse DNS lookups of ARP IP addresses</td></tr>
       <tr><td><code>-h</code></td><td>Display script help</td></tr>
     </tbody>
   </table>
 
   <h2>What the Script Does</h2>
   <p>
-    The script performs an SSH-based, read-only pre-change baseline. It does not
-    modify switch configuration and does not install software on the switches.
+    The script performs an SSH-based pre-change baseline. Apart from an optional
+    broadcast ping, it is read-only: it does not modify switch configuration and does not install software on the switches.
   </p>
   <ol>
     <li>Creates a timestamped report directory.</li>
@@ -183,10 +185,12 @@ dist-sw1.example.com</code></pre>
     <li>Runs read-only NX-OS <code>show</code> commands.</li>
     <li>Detects numeric module slots from <code>show module</code>.</li>
     <li>Collects module-specific status, environment, and diagnostic output.</li>
-    <li>Collects IP interfaces, IPv4/IPv6 routes, ARP, and MAC address tables.</li>
+    <li>Broadcast-pings each up VLAN SVI subnet, in its VRF, to populate ARP and MAC (skip with <code>-B</code>).</li>
+    <li>Collects IP interfaces, IPv4/IPv6 routes and ARP for every VRF, and the MAC address table.</li>
     <li>Collects port UP/DOWN state and interface error counters.</li>
     <li>Collects logging locations and SNMP configuration, including community strings when returned.</li>
     <li>Collects bootflash/flash listings, filesystem space, and system resources.</li>
+    <li>Builds <code>endpoints.txt/.csv</code> (MAC, IP, DNS name, VLAN, SVI, Cisco port, mode, description, CDP/LLDP neighbor) and <code>trunk-macs.txt/.csv</code> (every MAC seen on a trunk port). Every ARP IP is resolved in DNS (skip with <code>-n</code>).</li>
     <li>Writes command failures to <code>summary.txt</code>.</li>
     <li>Creates a timestamped <code>.tar.gz</code> archive when <code>tar</code> is available.</li>
   </ol>
@@ -200,6 +204,10 @@ dist-sw1.example.com</code></pre>
     ├── collection.log
     └── &lt;switch-hostname&gt;/
         ├── show_*.txt
+        ├── endpoints.txt / endpoints.csv
+        ├── trunk-macs.txt / trunk-macs.csv
+        ├── arp-dns.txt
+        ├── broadcast-ping/
         └── modules/
             └── module-&lt;slot&gt;/
                 ├── show_module_&lt;slot&gt;.txt

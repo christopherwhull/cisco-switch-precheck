@@ -49,7 +49,7 @@ does not paginate output.</p>
     <tr><td>Interface status</td><td><code>show interface status</code></td></tr>
     <tr><td>Interface summary</td><td><code>show interface brief</code></td></tr>
     <tr><td>Interface errors</td><td><code>show interface counters errors</code></td></tr>
-    <tr><td>Port channels</td><td><code>show port-channel summary</code></td></tr>
+    <tr><td>Port channels</td><td><code>show port-channel summary</code>, <code>show interface trunk</code></td></tr>
     <tr><td>LACP neighbors</td><td><code>show lacp neighbor</code></td></tr>
     <tr><td>VPC</td><td><code>show vpc brief</code></td></tr>
     <tr><td>Spanning tree</td><td><code>show spanning-tree summary</code></td></tr>
@@ -62,19 +62,46 @@ does not paginate output.</p>
     <tr><td>SNMP configuration</td><td><code>show snmp</code>, <code>show snmp community</code></td></tr>
     <tr><td>SNMP server configuration</td><td><code>show running-config | include '^snmp-server'</code></td></tr>
     <tr><td>System redundancy</td><td><code>show system redundancy status</code></td></tr>
-    <tr><td>IPv4 interface addresses</td><td><code>show ip interface brief</code></td></tr>
-    <tr><td>Full IPv4 routing table</td><td><code>show ip route</code></td></tr>
-    <tr><td>Routing summary</td><td><code>show ip route summary</code></td></tr>
-    <tr><td>IPv6 interface addresses</td><td><code>show ipv6 interface brief</code></td></tr>
-    <tr><td>IPv6 routing table</td><td><code>show ipv6 route</code></td></tr>
-    <tr><td>ARP table</td><td><code>show arp</code>, <code>show arp summary</code></td></tr>
+    <tr><td>IPv4 interface addresses</td><td><code>show ip interface brief</code>, <code>show ip interface brief vrf all</code></td></tr>
+    <tr><td>Full IPv4 routing table</td><td><code>show ip route</code>, <code>show ip route vrf all</code></td></tr>
+    <tr><td>Routing summary</td><td><code>show ip route summary</code>, <code>show ip route summary vrf all</code></td></tr>
+    <tr><td>IPv6 interface addresses</td><td><code>show ipv6 interface brief</code>, <code>show ipv6 interface brief vrf all</code></td></tr>
+    <tr><td>IPv6 routing table</td><td><code>show ipv6 route</code>, <code>show ipv6 route vrf all</code></td></tr>
+    <tr><td>ARP table</td><td><code>show arp</code>, <code>show ip arp vrf all</code>, <code>show arp summary</code></td></tr>
     <tr><td>MAC address table</td><td><code>show mac address-table</code>, <code>show mac address-table dynamic</code></td></tr>
     <tr><td>MAC address count</td><td><code>show mac address-table count</code></td></tr>
-    <tr><td>VRFs</td><td><code>show vrf</code></td></tr>
+    <tr><td>VRFs</td><td><code>show vrf</code>, <code>show vrf interface</code></td></tr>
     <tr><td>Filesystem and storage free space</td><td><code>show filesystem</code>, <code>dir bootflash:</code>, <code>dir flash:</code></td></tr>
     <tr><td>System CPU and memory resources</td><td><code>show system resources</code></td></tr>
   </tbody>
 </table>
+
+<h2>Options</h2>
+<table>
+<thead><tr><th>Option</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td><code>-o &lt;directory&gt;</code></td><td>Base output directory</td></tr>
+<tr><td><code>-u &lt;username&gt;</code></td><td>SSH username</td></tr>
+<tr><td><code>-p &lt;port&gt;</code></td><td>SSH port (default 22)</td></tr>
+<tr><td><code>-f &lt;file&gt;</code></td><td>Read switch hostnames from a file</td></tr>
+<tr><td><code>-B</code></td><td>Skip the broadcast ping of VLAN SVI subnets</td></tr>
+<tr><td><code>-n</code></td><td>Skip reverse DNS lookups of ARP IP addresses</td></tr>
+</tbody>
+</table>
+
+<h2>Broadcast ping and endpoint tables</h2>
+<p>Before ARP and MAC are collected, the script pings the broadcast address of every up VLAN interface (SVI), in its own VRF (<code>ping &lt;broadcast&gt; vrf X count 2 timeout 1</code>, from <code>show ip interface vrf all</code>), with 2 packets and a 1-second timeout. This fills the ARP and MAC tables with hosts that have been quiet. Many hosts ignore broadcast ICMP (Windows does by default). The ping sends traffic but changes no configuration. Use <code>-B</code> to skip it.</p>
+<p>After collection, <code>cisco-endpoint-table.sh</code> joins ARP (all VRFs), MAC, interface status, trunk, CDP and LLDP output. Every IP in the ARP table is looked up in reverse DNS from the workstation; use <code>-n</code> to skip the lookups.</p>
+<table>
+<thead><tr><th>File</th><th>Contents</th></tr></thead>
+<tbody>
+<tr><td><code>endpoints.txt</code>, <code>endpoints.csv</code></td><td>VLAN, MAC, IP, DNS name, L3 interface, Cisco port, port mode (access/trunk/routed), port description, CDP/LLDP neighbor</td></tr>
+<tr><td><code>trunk-macs.txt</code>, <code>trunk-macs.csv</code></td><td>Every MAC/device learned on a trunk port, with IP, DNS name and neighbor</td></tr>
+<tr><td><code>arp-dns.txt</code></td><td>Every ARP IP and its DNS name</td></tr>
+<tr><td><code>broadcast-ping/</code></td><td>SVI address list and the output of each ping</td></tr>
+</tbody>
+</table>
+<p>The helper reads saved files only, so it can rebuild the tables for an older report: <code>./cisco-endpoint-table.sh &lt;report&gt;/&lt;switch&gt;</code></p>
 
 <h2>Commands sent for each detected module</h2>
 <p>The script extracts numeric first-column slot numbers from

@@ -1,6 +1,7 @@
 # Cisco Switch Precheck
 
-Collect a read-only pre-change baseline from one or more Cisco NX-OS switches.
+Collect a pre-change baseline from one or more Cisco NX-OS and IOS/IOS-XE
+switches. Apart from an optional broadcast ping, it is read-only.
 The script supports chassis with multiple modules and records switch-wide and
 module-specific output.
 
@@ -44,14 +45,16 @@ For each target, it:
 3. Runs a set of read-only `show` commands.
 4. Reads `show module` to detect numeric module slots.
 5. Runs module-specific status, environment, and diagnostic commands.
-6. Collects general IP, routing, ARP, and MAC address artifacts.
+6. Broadcast-pings each up VLAN SVI subnet (see Endpoint Tables), then collects
+   IP, routing and ARP for every VRF, and the MAC address table.
 7. Collects interface UP/DOWN status and error counters.
 8. Collects logging locations and SNMP configuration, including community strings
    when returned by NX-OS.
 9. Collects filesystem and disk/flash free-space information.
 10. Saves each command's output to a text file.
 11. Records collection failures in `summary.txt`.
-12. Creates a timestamped `.tar.gz` archive when `tar` is available.
+12. Builds the endpoint and trunk MAC tables.
+13. Creates a timestamped `.tar.gz` archive when `tar` is available.
 
 ## Usage
 
@@ -90,6 +93,9 @@ key.
 By default, output is written below `/tmp/reports/<timestamp>/`. Use `-o` to
 choose another output root.
 
+Options: `-o` output root, `-u` SSH user, `-p` SSH port, `-f` switch file,
+`-B` skip the broadcast ping, `-n` skip reverse DNS lookups.
+
 - One directory per target switch
 - `modules/module-<slot>/` for each detected module
 - Interface, IP, routing, ARP, and MAC text artifacts
@@ -117,6 +123,32 @@ chmod 750 cisco-ios-pre-change.sh
 Reports default to `/tmp/ios-reports/<timestamp>/`. The script uses the same
 switch-file format and writes `summary.txt`, `command-history.txt`, and
 `collection.log`.
+
+## Endpoint Tables (ARP, MAC, Hostnames, Ports)
+
+Both pre-change scripts build endpoint tables for each switch with
+`cisco-endpoint-table.sh`. Keep that file in the same folder as the scripts.
+
+Before ARP and MAC are collected, each up VLAN SVI subnet gets a broadcast ping
+(`ping <subnet broadcast> [vrf X]`, 2 packets, 1 s timeout). This fills the ARP
+and MAC tables with hosts that have been quiet. Many hosts ignore broadcast
+ICMP (Windows does by default), and some NX-OS releases refuse broadcast
+targets. The ping output goes to `broadcast-ping/`. Use `-B` to skip the ping.
+
+Every IP in the ARP table is looked up in reverse DNS from the workstation
+(`getent`, `host` or `nslookup`). The results are in `arp-dns.txt`. Use `-n` to
+skip the lookups.
+
+Files written in each switch directory:
+
+- `endpoints.txt` / `endpoints.csv` list VLAN, MAC, IP, DNS name, L3 interface
+  (SVI), Cisco port, port mode (access/trunk/routed), port description and
+  CDP/LLDP neighbor.
+- `trunk-macs.txt` / `trunk-macs.csv` list every MAC/device learned on a trunk
+  port.
+
+The helper runs offline, so it can also rebuild the tables for an older report:
+`./cisco-endpoint-table.sh /tmp/reports/<timestamp>/<switch>`
 
 ## Compare Before and After Reports
 

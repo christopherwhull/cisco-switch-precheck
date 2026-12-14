@@ -22,10 +22,10 @@ SSH_PORT="22"
 SWITCH_FILE=""
 
 usage() {
-    sed -n '3,16p' "$0"
+    sed -n '3,18p' "$0"
 }
 
-while getopts ":o:u:p:f:h" opt; do
+while getopts ":o:u:p:f:Bnh" opt; do
     case "$opt" in
         o) OUT_BASE="$OPTARG" ;;
         u) SSH_USER="$OPTARG" ;;
@@ -177,8 +177,10 @@ show ipv6 interface brief
 show ipv6 route
 show ip arp
 show mac-address-table
+show mac address-table
 show mac address-table count
 show vrf
+show vrf brief
 show file systems
 dir flash:
 dir bootflash:
@@ -194,6 +196,27 @@ for HOST in "${TARGETS[@]}"; do
     echo "[$HOST] Starting pre-change collection..."
     printf '[%s]\nSwitch : %s\n' "$(date '+%F %T %Z')" "$HOST" >> "$RUN_SUMMARY"
 
+    # Broadcast-ping each up VLAN SVI subnet so ARP and MAC tables are
+    # populated before they are collected. Hosts that ignore broadcast ICMP
+    # still answer the switch's ARP for the reply, if any is sent.
+    if [ "$DO_PING" -eq 1 ] && [ -r "$HELPER" ]; then
+        mkdir -p "$SWITCH_DIR/broadcast-ping"
+        IPIF_FILE="$SWITCH_DIR/broadcast-ping/show_ip_interface.txt"
+        run_ios_command "$HOST" "broadcast-ping-interfaces" "show ip interface" "$IPIF_FILE"
+        PINGS=0
+        while read -r IFC VRF BCAST; do
+            [ -n "$BCAST" ] || continue
+            if [ "$VRF" = "-" ]; then PCMD="ping $BCAST repeat 2 timeout 1"; else PCMD="ping vrf $VRF $BCAST repeat 2 timeout 1"; fi
+            run_ios_command "$HOST" "ping_$IFC" "$PCMD" \
+                "$SWITCH_DIR/broadcast-ping/ping_${IFC}_${BCAST}.txt"
+            PINGS=$((PINGS + 1))
+        done <<PINGEOF
+$(bash "$HELPER" --vlan-broadcasts ios "$IPIF_FILE")
+PINGEOF
+        echo "Bcast ping: $PINGS VLAN subnet(s)" >> "$RUN_SUMMARY"
+        sleep 2
+    fi
+
     while IFS= read -r COMMAND; do
         COMMAND="$(printf '%s' "$COMMAND" | sed 's/^ *//;s/ *$//')"
         [ -n "$COMMAND" ] || continue
@@ -203,6 +226,25 @@ for HOST in "${TARGETS[@]}"; do
     done <<EOF
 $SAFE_COMMON_COMMANDS
 EOF
+
+    # Per-VRF tables: IOS show ip arp / show ip route cover only the global table.
+    VRF_LIST="$(awk 'NR > 1 && NF >= 2 && $1 != "Name" && $0 ~ /^  [^ ]/ {print $1}' \
+        "${SWITCH_DIR}/show_vrf_brief.txt" 2>/dev/null | sort -u)"
+    printf 'VRFs     : %s\n' "$(printf '%s' "${VRF_LIST:-none}" | paste -sd, -)" >> "$RUN_SUMMARY"
+    for VRF in $VRF_LIST; do
+        for COMMAND in \
+            "show ip arp vrf $VRF" \
+            "show ip route vrf $VRF" \
+            "show ipv6 route vrf $VRF"
+        do
+            LABEL="$(printf '%s' "$COMMAND" | sed 's/[^A-Za-z0-9_.-]/_/g')"
+            run_ios_command "$HOST" "$LABEL" "$COMMAND" "${SWITCH_DIR}/${LABEL}.txt"
+        done
+    done
+
+    if [ -r "$HELPER" ]; then
+        bash "$HELPER" $DNS_FLAG "$SWITCH_DIR" | tee -a "$RUN_SUMMARY" | sed "s/^/[$HOST] /"
+    fi
 
     echo "Output   : $SWITCH_DIR" >> "$RUN_SUMMARY"
     echo >> "$RUN_SUMMARY"

@@ -11,7 +11,9 @@
 #   -o <directory>  Base output directory (default: /tmp/reports)
 #   -u <username>   SSH username (default: current user)
 #   -p <port>       SSH port (default: 22)
-#   -f <file>      Read switch hostnames from a file
+#   -f <file>       Read switch hostnames from a file
+#   -B              Skip the broadcast ping of VLAN SVI subnets
+#   -n              Skip reverse DNS lookups of ARP IP addresses
 #   -h              Show help
 #
 # SSH host keys and authentication are handled by the local SSH configuration.
@@ -24,17 +26,22 @@ OUT_BASE="/tmp/reports"
 SSH_USER=""
 SSH_PORT="22"
 SWITCH_FILE=""
+DO_PING=1
+DNS_FLAG=""
+HELPER="$(cd "$(dirname "$0")" && pwd)/cisco-endpoint-table.sh"
 
 usage() {
-    sed -n '4,18p' "$0"
+    sed -n '4,20p' "$0"
 }
 
-while getopts ":o:u:p:f:h" opt; do
+while getopts ":o:u:p:f:Bnh" opt; do
     case "$opt" in
         o) OUT_BASE="$OPTARG" ;;
         u) SSH_USER="$OPTARG" ;;
         p) SSH_PORT="$OPTARG" ;;
         f) SWITCH_FILE="$OPTARG" ;;
+        B) DO_PING=0 ;;
+        n) DNS_FLAG="-n" ;;
         h)
             usage
             exit 0
@@ -163,6 +170,7 @@ show interface status
 show interface brief
 show interface counters errors
 show port-channel summary
+show interface trunk
 show lacp neighbor
 show vpc brief
 show spanning-tree summary
@@ -177,16 +185,23 @@ show snmp community
 show running-config | include '^snmp-server'
 show system redundancy status
 show ip interface brief
+show ip interface brief vrf all
 show ip route
 show ip route summary
+show ip route vrf all
+show ip route summary vrf all
 show ipv6 interface brief
+show ipv6 interface brief vrf all
 show ipv6 route
+show ipv6 route vrf all
 show arp
+show ip arp vrf all
 show arp summary
 show mac address-table
 show mac address-table count
 show mac address-table dynamic
 show vrf
+show vrf interface
 show filesystem
 show system resources
 dir bootflash:
@@ -204,6 +219,27 @@ for HOST in "${TARGETS[@]}"; do
 
     echo "[$HOST] Starting pre-change collection..."
     printf '[%s]\nSwitch : %s\n' "$(date '+%F %T %Z')" "$HOST" >> "$RUN_SUMMARY"
+
+    # Broadcast-ping each up VLAN SVI subnet so ARP and MAC tables are
+    # populated before they are collected. Hosts that ignore broadcast ICMP
+    # still answer the switch's ARP for the reply, if any is sent.
+    if [ "$DO_PING" -eq 1 ] && [ -r "$HELPER" ]; then
+        mkdir -p "$SWITCH_DIR/broadcast-ping"
+        IPIF_FILE="$SWITCH_DIR/broadcast-ping/show_ip_interface_vrf_all.txt"
+        run_nxos_command "$HOST" "broadcast-ping-interfaces" "show ip interface vrf all" "$IPIF_FILE"
+        PINGS=0
+        while read -r IFC VRF BCAST; do
+            [ -n "$BCAST" ] || continue
+            if [ "$VRF" = "-" ]; then PCMD="ping $BCAST count 2 timeout 1"; else PCMD="ping $BCAST vrf $VRF count 2 timeout 1"; fi
+            run_nxos_command "$HOST" "ping_$IFC" "$PCMD" \
+                "$SWITCH_DIR/broadcast-ping/ping_${IFC}_${BCAST}.txt"
+            PINGS=$((PINGS + 1))
+        done <<PINGEOF
+$(bash "$HELPER" --vlan-broadcasts nxos "$IPIF_FILE")
+PINGEOF
+        echo "Bcast ping: $PINGS VLAN subnet(s)" >> "$RUN_SUMMARY"
+        sleep 2
+    fi
 
     while IFS= read -r COMMAND; do
         COMMAND="$(printf '%s' "$COMMAND" | sed 's/^ *//;s/ *$//')"
@@ -249,6 +285,10 @@ EOF
         done
     else
         echo "Modules  : could not detect slot numbers from show module" >> "$RUN_SUMMARY"
+    fi
+
+    if [ -r "$HELPER" ]; then
+        bash "$HELPER" $DNS_FLAG "$SWITCH_DIR" | tee -a "$RUN_SUMMARY" | sed "s/^/[$HOST] /"
     fi
 
     echo "Output   : $SWITCH_DIR" >> "$RUN_SUMMARY"
