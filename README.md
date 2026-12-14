@@ -104,10 +104,46 @@ SNMP community and logging configuration may contain sensitive information.
 Report directories are created with `umask 027`; protect and restrict access to
 the resulting report files and archive.
 
+## Cisco IOS/IOS-XE Switches
+
+Use `cisco-ios-pre-change.sh` for standalone Cisco IOS and IOS-XE switches:
+
+```bash
+chmod 750 cisco-ios-pre-change.sh
+./cisco-ios-pre-change.sh switch1.example.com switch2.example.com
+./cisco-ios-pre-change.sh -f switches.txt
+```
+
+Reports default to `/tmp/ios-reports/<timestamp>/`. The script uses the same
+switch-file format and writes `summary.txt`, `command-history.txt`, and
+`collection.log`.
+
+## Compare Before and After Reports
+
+Use the comparison script with two reports from the same switch:
+
+```bash
+./cisco-nxos-compare.sh \
+  -s switch1.example.com \
+  /tmp/reports/20261214-120000 \
+  /tmp/reports/20261214-140000
+```
+
+For a report directory containing multiple switches, `-s` identifies the switch
+directory to compare. It accepts the switch hostname as used in the report
+directory.
+
+The comparison creates a timestamped directory with:
+
+- `summary.txt` containing changed, added, and removed file counts
+- `comparison.html` for a browser-readable report
+- One `diff-*.diff` file for each changed switch artifact
+
 ## Command Reference
 
 The browser-friendly command documentation is in
 [`docs/cisco-nxos-pre-change.html`](docs/cisco-nxos-pre-change.html).
+and [`docs/cisco-ios-pre-change.html`](docs/cisco-ios-pre-change.html).
 
 GitHub Pages:
 <https://christopherwhull.github.io/cisco-switch-precheck/>

@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cisco IOS/IOS-XE Pre-Change Baseline</title>
+<style>
+body { max-width: 960px; margin: 32px auto; padding: 0 24px 48px; color: #1f2328; background: #fff; font: 16px/1.6 -apple-system, "Segoe UI", Calibri, Helvetica, Arial, sans-serif; }
+h1, h2 { color: #1f3864; }
+code, pre { font-family: Consolas, "SFMono-Regular", Menlo, monospace; }
+code { background: #f6f8fa; border: 1px solid #d1d9e0; border-radius: 4px; padding: 1px 5px; }
+pre { background: #f6f8fa; border: 1px solid #d1d9e0; border-radius: 6px; padding: 14px 16px; overflow-x: auto; }
+pre code { background: none; border: 0; padding: 0; }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; vertical-align: top; padding: 8px 10px; border: 1px solid #d1d9e0; }
+th { background: #f6f8fa; }
+</style>
+</head>
+<body>
+<h1>Cisco IOS/IOS-XE Pre-Change Baseline</h1>
+<p><code>cisco-ios-pre-change.sh</code> establishes a read-only baseline from one or more IOS or IOS-XE switches.</p>
+
+<h2>Commands sent to every switch</h2>
+<table>
+<thead><tr><th>Purpose</th><th>IOS/IOS-XE command</th></tr></thead>
+<tbody>
+<tr><td>Clock and hostname</td><td><code>show clock</code>, <code>show hostname</code></td></tr>
+<tr><td>Software and hardware</td><td><code>show version</code>, <code>show inventory</code></td></tr>
+<tr><td>Environment and modules</td><td><code>show env all</code>, <code>show environment</code>, <code>show module</code></td></tr>
+<tr><td>Redundancy and resources</td><td><code>show redundancy</code>, <code>show processes cpu sorted</code>, <code>show processes memory sorted</code>, <code>show system</code></td></tr>
+<tr><td>Port UP/DOWN status</td><td><code>show interfaces status</code>, <code>show interfaces</code></td></tr>
+<tr><td>Interface counters</td><td><code>show interface counters</code>, <code>show interface counters errors</code></td></tr>
+<tr><td>Trunks and EtherChannels</td><td><code>show interfaces trunk</code>, <code>show etherchannel summary</code></td></tr>
+<tr><td>Spanning tree and neighbors</td><td><code>show spanning-tree summary</code>, <code>show cdp neighbors detail</code>, <code>show lldp neighbors detail</code></td></tr>
+<tr><td>Logging</td><td><code>show logging</code>, <code>show running-config | include ^logging</code></td></tr>
+<tr><td>SNMP</td><td><code>show snmp</code>, <code>show snmp community</code>, <code>show running-config | include ^snmp-server</code></td></tr>
+<tr><td>IPv4 interfaces and routes</td><td><code>show ip interface brief</code>, <code>show ip route</code></td></tr>
+<tr><td>IPv6 interfaces and routes</td><td><code>show ipv6 interface brief</code>, <code>show ipv6 route</code></td></tr>
+<tr><td>ARP and MAC tables</td><td><code>show ip arp</code>, <code>show mac-address-table</code>, <code>show mac address-table count</code></td></tr>
+<tr><td>VRFs</td><td><code>show vrf</code></td></tr>
+<tr><td>Flash and filesystems</td><td><code>show file systems</code>, <code>dir flash:</code>, <code>dir bootflash:</code></td></tr>
+</tbody>
+</table>
+
+<h2>Output</h2>
+<pre><code>/tmp/ios-reports/
+└── &lt;timestamp&gt;/
+    ├── summary.txt
+    ├── command-history.txt
+    ├── collection.log
+    └── &lt;switch-hostname&gt;/</code></pre>
+
+<p>SNMP community and logging output may contain sensitive information. Restrict access to the report directory and archive.</p>
+</body>
+</html>
