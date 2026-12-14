@@ -139,10 +139,10 @@
   </p>
 
   <h3>Examples</h3>
-  <pre><code># Compare the before and after runs (single switch in each report)
+  <pre><code># Compare the before and after runs (every switch in both reports)
 ./cisco-nxos-compare.sh /tmp/reports/20261214-080000 /tmp/reports/20261214-120000
 
-# Reports contain several switches: choose which one to compare
+# Compare just one switch
 ./cisco-nxos-compare.sh -s core-sw1.example.com \
   /tmp/reports/20261214-080000 /tmp/reports/20261214-120000
 
@@ -156,22 +156,23 @@
       <tr><th>Option</th><th>Description</th></tr>
     </thead>
     <tbody>
-      <tr><td><code>-s &lt;switch&gt;</code></td><td>Switch directory name to compare, as it appears inside both reports. Needed when a report contains more than one switch.</td></tr>
+      <tr><td><code>-s &lt;switch&gt;</code></td><td>Compare only this switch directory, as it appears inside both reports. Without it, every switch found in both reports is compared.</td></tr>
       <tr><td><code>-o &lt;directory&gt;</code></td><td>Base output directory. Default: <code>./nxos-comparison</code> (relative to where you run it)</td></tr>
       <tr><td><code>-h</code></td><td>Display script help</td></tr>
     </tbody>
   </table>
 
   <div class="note">
-    <strong>One switch per run.</strong> Without <code>-s</code>, the script
-    compares the <em>first</em> switch directory (in alphabetical order) that
-    exists in both reports, and ignores the rest. For multi-switch reports, run
-    it once per switch with <code>-s</code>.
+    <strong>All switches by default.</strong> When the reports came from a
+    switch list or a <code>-f</code> file, every switch present in both reports
+    is compared in one run. A switch found in only one report is listed as
+    <code>MISSING AFTER</code> or <code>NEW IN AFTER</code> and a warning is
+    printed, so a switch that failed to collect after the change isn't missed.
   </div>
 
   <h2>What the Script Does</h2>
   <ol>
-    <li>Checks both report directories exist and finds the same switch directory in each.</li>
+    <li>Checks both report directories exist and finds every switch directory present in both (or just the <code>-s</code> switch).</li>
     <li>Lists every file in the before and after switch directories, including <code>modules/module-&lt;slot&gt;/</code> files.</li>
     <li>For each file:
       <ul>
@@ -185,12 +186,21 @@
   </ol>
 
   <h2>Output</h2>
-  <p>Each run writes a new timestamped folder:</p>
+  <p>Each run writes a new timestamped folder. For one switch:</p>
   <pre><code>./nxos-comparison/
 └── &lt;switch&gt;-&lt;YYYYMMDD-HHMMSS&gt;/
     ├── summary.txt
     ├── comparison.html
     └── diff-&lt;file&gt;.diff        one per CHANGED file</code></pre>
+  <p>For several switches (or when a switch is in only one report):</p>
+  <pre><code>./nxos-comparison/
+└── all-switches-&lt;YYYYMMDD-HHMMSS&gt;/
+    ├── summary.txt             one line per switch, totals, missing/new switches
+    ├── index.html              table of switches, each linked to its comparison
+    └── &lt;switch&gt;/
+        ├── summary.txt
+        ├── comparison.html
+        └── diff-&lt;file&gt;.diff</code></pre>
   <p>
     Diff file names flatten sub-folders with dashes, so
     <code>modules/module-1/show_module_1.txt</code> becomes
@@ -243,7 +253,7 @@ Total    : 3</code></pre>
     </thead>
     <tbody>
       <tr><td><code>0</code></td><td>Comparison written (with or without differences), or help shown with <code>-h</code>.</td></tr>
-      <tr><td><code>1</code></td><td>Unknown option or missing option value; not exactly two report directories; a report directory not found; no matching switch in both reports; <code>diff</code> not found; or output folder could not be created.</td></tr>
+      <tr><td><code>1</code></td><td>Unknown option or missing option value; not exactly two report directories; a report directory not found; no switch present in both reports, or the <code>-s</code> switch is missing from one; <code>diff</code> not found; or output folder could not be created.</td></tr>
     </tbody>
   </table>
 
