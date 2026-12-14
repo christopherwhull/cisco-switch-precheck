@@ -149,6 +149,9 @@ show version
 show inventory
 show env all
 show environment
+show environment power all
+show power inline
+show stack-power
 show module
 show redundancy
 show processes cpu sorted

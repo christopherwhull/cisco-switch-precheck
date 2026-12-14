@@ -153,6 +153,7 @@ show module
 show environment
 show environment temperature
 show environment power
+show environment power detail
 show environment fan
 show feature
 show system uptime
