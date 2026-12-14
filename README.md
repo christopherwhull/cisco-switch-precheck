@@ -44,9 +44,14 @@ For each target, it:
 3. Runs a set of read-only `show` commands.
 4. Reads `show module` to detect numeric module slots.
 5. Runs module-specific status, environment, and diagnostic commands.
-6. Saves each command's output to a text file.
-7. Records collection failures in `summary.txt`.
-8. Creates a timestamped `.tar.gz` archive when `tar` is available.
+6. Collects general IP, routing, ARP, and MAC address artifacts.
+7. Collects interface UP/DOWN status and error counters.
+8. Collects logging locations and SNMP configuration, including community strings
+   when returned by NX-OS.
+9. Collects filesystem and disk/flash free-space information.
+10. Saves each command's output to a text file.
+11. Records collection failures in `summary.txt`.
+12. Creates a timestamped `.tar.gz` archive when `tar` is available.
 
 ## Usage
 
@@ -87,10 +92,17 @@ choose another output root.
 
 - One directory per target switch
 - `modules/module-<slot>/` for each detected module
+- Interface, IP, routing, ARP, and MAC text artifacts
+- Logging configuration and SNMP configuration artifacts
+- Flash, filesystem, and system-resource text artifacts
 - `summary.txt` at the report root
 - `command-history.txt` listing every NX-OS command sent
 - `collection.log` containing collection progress, status, and output paths
 - A timestamped `.tar.gz` archive when `tar` is available
+
+SNMP community and logging configuration may contain sensitive information.
+Report directories are created with `umask 027`; protect and restrict access to
+the resulting report files and archive.
 
 ## Command Reference
 

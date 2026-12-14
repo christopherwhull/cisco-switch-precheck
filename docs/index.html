@@ -181,6 +181,10 @@ dist-sw1.example.com</code></pre>
     <li>Runs read-only NX-OS <code>show</code> commands.</li>
     <li>Detects numeric module slots from <code>show module</code>.</li>
     <li>Collects module-specific status, environment, and diagnostic output.</li>
+    <li>Collects IP interfaces, IPv4/IPv6 routes, ARP, and MAC address tables.</li>
+    <li>Collects port UP/DOWN state and interface error counters.</li>
+    <li>Collects logging locations and SNMP configuration, including community strings when returned.</li>
+    <li>Collects bootflash/flash listings, filesystem space, and system resources.</li>
     <li>Writes command failures to <code>summary.txt</code>.</li>
     <li>Creates a timestamped <code>.tar.gz</code> archive when <code>tar</code> is available.</li>
   </ol>
@@ -201,6 +205,11 @@ dist-sw1.example.com</code></pre>
                 ├── show_module_&lt;slot&gt;_details.txt
                 ├── show_environment_module_&lt;slot&gt;.txt
                 └── show_diagnostic_result_module_&lt;slot&gt;.txt</code></pre>
+  <p>
+    SNMP community and logging configuration may contain sensitive information.
+    Report directories use <code>umask 027</code>; restrict access to the output
+    directory and archive accordingly.
+  </p>
 
   <h2>Documentation</h2>
   <ul>

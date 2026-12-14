@@ -168,10 +168,28 @@ show spanning-tree summary
 show cdp neighbors detail
 show lldp neighbors detail
 show logging last 250
+show logging
+show logging server
+show running-config | include '^logging'
+show snmp
+show snmp community
+show running-config | include '^snmp-server'
 show system redundancy status
-show mac address-table count
+show ip interface brief
+show ip route
 show ip route summary
+show ipv6 interface brief
+show ipv6 route
+show arp
+show arp summary
+show mac address-table
+show mac address-table count
+show mac address-table dynamic
 show vrf
+show filesystem
+show system resources
+dir bootflash:
+dir flash:
 "
 
 for HOST in "${TARGETS[@]}"; do
