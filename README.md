@@ -54,9 +54,26 @@ For each target, it:
 chmod 750 cisco-nxos-pre-change.sh
 ./cisco-nxos-pre-change.sh switch1.example.com switch2.example.com
 
+# Read switch names from a file (one host per line)
+./cisco-nxos-pre-change.sh -f switches.txt
+
+# Combine a switch file with additional command-line hosts
+./cisco-nxos-pre-change.sh -f switches.txt switch4.example.com
+
 # Specify an SSH username, port, and output directory
 ./cisco-nxos-pre-change.sh -u admin -p 22 -o /tmp/nxos-baseline \
   switch1.example.com switch2.example.com
+```
+
+The switch file accepts blank lines and full-line comments beginning with `#`:
+
+```text
+# Core switches
+core-sw1.example.com
+core-sw2.example.com
+
+# Distribution switches
+dist-sw1.example.com
 ```
 
 The script enables SSH `BatchMode=yes`, so it does not prompt for an SSH
@@ -65,11 +82,14 @@ key.
 
 ## Output
 
-Output is written below `./nxos-pre-change/<timestamp>/` by default:
+By default, output is written below `/tmp/reports/<timestamp>/`. Use `-o` to
+choose another output root.
 
 - One directory per target switch
 - `modules/module-<slot>/` for each detected module
 - `summary.txt` at the report root
+- `command-history.txt` listing every NX-OS command sent
+- `collection.log` containing collection progress, status, and output paths
 - A timestamped `.tar.gz` archive when `tar` is available
 
 ## Command Reference

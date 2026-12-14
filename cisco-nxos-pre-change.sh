@@ -5,12 +5,13 @@
 # including module-specific information for chassis with multiple modules.
 #
 # Usage:
-#   ./cisco-nxos-pre-change.sh [options] <switch1> [switch2 ...]
+#   ./cisco-nxos-pre-change.sh [options] [switch1 switch2 ...]
 #
 # Options:
-#   -o <directory>  Base output directory (default: ./nxos-pre-change)
+#   -o <directory>  Base output directory (default: /tmp/reports)
 #   -u <username>   SSH username (default: current user)
 #   -p <port>       SSH port (default: 22)
+#   -f <file>      Read switch hostnames from a file
 #   -h              Show help
 #
 # SSH host keys and authentication are handled by the local SSH configuration.
@@ -19,19 +20,21 @@
 set -u
 umask 027
 
-OUT_BASE="./nxos-pre-change"
+OUT_BASE="/tmp/reports"
 SSH_USER=""
 SSH_PORT="22"
+SWITCH_FILE=""
 
 usage() {
     sed -n '4,18p' "$0"
 }
 
-while getopts ":o:u:p:h" opt; do
+while getopts ":o:u:p:f:h" opt; do
     case "$opt" in
         o) OUT_BASE="$OPTARG" ;;
         u) SSH_USER="$OPTARG" ;;
         p) SSH_PORT="$OPTARG" ;;
+        f) SWITCH_FILE="$OPTARG" ;;
         h)
             usage
             exit 0
@@ -50,8 +53,24 @@ while getopts ":o:u:p:h" opt; do
 done
 shift $((OPTIND - 1))
 
-if [ "$#" -lt 1 ]; then
+TARGETS=("$@")
+
+if [ -n "$SWITCH_FILE" ]; then
+    if [ ! -r "$SWITCH_FILE" ]; then
+        echo "Cannot read switch list file: $SWITCH_FILE" >&2
+        exit 1
+    fi
+
+    while IFS= read -r LINE || [ -n "$LINE" ]; do
+        LINE="$(printf '%s' "$LINE" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//;s/[[:space:]]*#.*$//')"
+        [ -n "$LINE" ] || continue
+        TARGETS+=("$LINE")
+    done < "$SWITCH_FILE"
+fi
+
+if [ "${#TARGETS[@]}" -lt 1 ]; then
     echo "At least one NX-OS switch hostname or address is required." >&2
+    echo "Use command-line hosts or specify a switch list with -f <file>." >&2
     usage >&2
     exit 1
 fi
@@ -67,13 +86,21 @@ mkdir -p "$OUT_DIR" || {
     echo "Cannot create output directory: $OUT_DIR" >&2
     exit 1
 }
+OUT_DIR="$(cd "$OUT_DIR" && pwd)"
 
 RUN_SUMMARY="${OUT_DIR}/summary.txt"
+COMMAND_HISTORY="${OUT_DIR}/command-history.txt"
+COLLECTION_LOG="${OUT_DIR}/collection.log"
+echo "Cisco NX-OS Command History" > "$COMMAND_HISTORY"
+echo "Generated : $(date '+%F %T %Z')" >> "$COMMAND_HISTORY"
+echo "Cisco NX-OS Collection Log" > "$COLLECTION_LOG"
+echo "Generated : $(date '+%F %T %Z')" >> "$COLLECTION_LOG"
 {
     echo "Cisco NX-OS Pre-Change Report"
     echo "Generated : $(date '+%F %T %Z')"
     echo "Script    : $(basename "$0")"
-    echo "Targets   : $*"
+    echo "Targets   : ${TARGETS[*]}"
+    echo "Report    : $OUT_DIR"
     echo
 } > "$RUN_SUMMARY"
 
@@ -83,6 +110,13 @@ run_nxos_command() {
     local command="$3"
     local destination="$4"
     local status
+    local executed_at
+
+    executed_at="$(date '+%F %T %Z')"
+    printf '[%s] host=%s command=%s output=%s\n' \
+        "$executed_at" "$host" "$command" "$destination" >> "$COLLECTION_LOG"
+    printf '[%s] %s | %s\n' \
+        "$executed_at" "$host" "$command" >> "$COMMAND_HISTORY"
 
     if [ -n "$SSH_USER" ]; then
         ssh -T -p "$SSH_PORT" -o BatchMode=yes -o ConnectTimeout=15 \
@@ -98,6 +132,15 @@ run_nxos_command() {
     if [ "$status" -ne 0 ]; then
         printf '[%s] %s: FAILED (exit %d)\n' \
             "$host" "$label" "$status" >> "$RUN_SUMMARY"
+        printf '[%s] host=%s status=FAILED exit=%d command=%s\n' \
+            "$(date '+%F %T %Z')" "$host" "$status" "$command" >> "$COLLECTION_LOG"
+        printf '[%s] %s | %s | FAILED (exit %d)\n' \
+            "$(date '+%F %T %Z')" "$host" "$command" "$status" >> "$COMMAND_HISTORY"
+    else
+        printf '[%s] host=%s status=OK command=%s\n' \
+            "$(date '+%F %T %Z')" "$host" "$command" >> "$COLLECTION_LOG"
+        printf '[%s] %s | %s | OK\n' \
+            "$(date '+%F %T %Z')" "$host" "$command" >> "$COMMAND_HISTORY"
     fi
 }
 
@@ -131,7 +174,7 @@ show ip route summary
 show vrf
 "
 
-for HOST in "$@"; do
+for HOST in "${TARGETS[@]}"; do
     if [ -z "$HOST" ]; then
         continue
     fi
@@ -197,8 +240,11 @@ done
 
 ARCHIVE="${OUT_DIR}.tar.gz"
 if command -v tar >/dev/null 2>&1; then
-    tar -C "$OUT_BASE" -czf "$ARCHIVE" "$(basename "$OUT_DIR")" 2>/dev/null \
-        && echo "Archive: $ARCHIVE"
+        tar -C "$OUT_BASE" -czf "$ARCHIVE" "$(basename "$OUT_DIR")" 2>/dev/null \
+            && printf 'Archive: %s\n' "$ARCHIVE" | tee -a "$COLLECTION_LOG"
 fi
 
 echo "Summary: $RUN_SUMMARY"
+    echo "Command history: $COMMAND_HISTORY"
+    echo "Collection log: $COLLECTION_LOG"
+    echo "Report: $OUT_DIR"

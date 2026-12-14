@@ -132,9 +132,23 @@ chmod 750 cisco-nxos-pre-change.sh</code></pre>
   <pre><code>chmod 750 cisco-nxos-pre-change.sh
 ./cisco-nxos-pre-change.sh switch1.example.com switch2.example.com
 
+# Read switch names from a file
+./cisco-nxos-pre-change.sh -f switches.txt
+
+# Combine a switch file with additional hosts
+./cisco-nxos-pre-change.sh -f switches.txt switch4.example.com
+
 # Specify an SSH username, port, and output directory
 ./cisco-nxos-pre-change.sh -u admin -p 22 -o /tmp/nxos-baseline \
   switch1.example.com switch2.example.com</code></pre>
+
+  <p>The switch file accepts one hostname per line. Blank lines and lines beginning with <code>#</code> are ignored.</p>
+  <pre><code># Core switches
+core-sw1.example.com
+core-sw2.example.com
+
+# Distribution switches
+dist-sw1.example.com</code></pre>
 
   <p>
     The script enables SSH <code>BatchMode=yes</code>, so it does not prompt for
@@ -148,9 +162,10 @@ chmod 750 cisco-nxos-pre-change.sh</code></pre>
       <tr><th>Option</th><th>Description</th></tr>
     </thead>
     <tbody>
-      <tr><td><code>-o &lt;directory&gt;</code></td><td>Base output directory. Default: <code>./nxos-pre-change</code></td></tr>
+      <tr><td><code>-o &lt;directory&gt;</code></td><td>Base output directory. Default: <code>/tmp/reports</code></td></tr>
       <tr><td><code>-u &lt;username&gt;</code></td><td>SSH username. Default: the current local user</td></tr>
       <tr><td><code>-p &lt;port&gt;</code></td><td>SSH port. Default: <code>22</code></td></tr>
+      <tr><td><code>-f &lt;file&gt;</code></td><td>Read switch hostnames from a text file</td></tr>
       <tr><td><code>-h</code></td><td>Display script help</td></tr>
     </tbody>
   </table>
@@ -171,10 +186,12 @@ chmod 750 cisco-nxos-pre-change.sh</code></pre>
   </ol>
 
   <h2>Output</h2>
-  <p>Output is written below <code>./nxos-pre-change/&lt;timestamp&gt;/</code> by default.</p>
-  <pre><code>nxos-pre-change/
+  <p>Output is written below <code>/tmp/reports/&lt;timestamp&gt;/</code> by default.</p>
+  <pre><code>/tmp/reports/
 └── &lt;timestamp&gt;/
     ├── summary.txt
+    ├── command-history.txt
+    ├── collection.log
     └── &lt;switch-hostname&gt;/
         ├── show_*.txt
         └── modules/
