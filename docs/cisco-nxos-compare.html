@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>NX-OS Before/After Comparison - Cisco Switch Precheck</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --navy: #1f3864;
+      --blue: #285ea8;
+      --border: #d1d9e0;
+      --surface: #f6f8fa;
+      --text: #1f2328;
+      --warn-bg: #fff8e6;
+      --warn-border: #e0b84c;
+    }
+    body {
+      max-width: 960px;
+      margin: 32px auto;
+      padding: 0 24px 48px;
+      color: var(--text);
+      background: #fff;
+      font: 16px/1.6 -apple-system, "Segoe UI", Calibri, Helvetica, Arial, sans-serif;
+    }
+    h1, h2, h3 { color: var(--navy); }
+    h1 { margin-bottom: 8px; }
+    h2 {
+      margin-top: 32px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid var(--border);
+    }
+    a { color: var(--blue); }
+    code, pre {
+      font-family: Consolas, "SFMono-Regular", Menlo, monospace;
+    }
+    code {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 1px 5px;
+    }
+    pre {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 14px 16px;
+      overflow-x: auto;
+    }
+    pre code {
+      background: none;
+      border: 0;
+      padding: 0;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 12px 0;
+    }
+    th, td {
+      text-align: left;
+      vertical-align: top;
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+    }
+    th { background: var(--surface); }
+    td:first-child { white-space: nowrap; }
+    .lead {
+      max-width: 780px;
+      font-size: 18px;
+      color: #444;
+    }
+    .links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin: 18px 0 24px;
+    }
+    .button {
+      display: inline-block;
+      padding: 8px 14px;
+      border: 1px solid var(--blue);
+      border-radius: 6px;
+      text-decoration: none;
+      font-weight: 600;
+    }
+    .button.primary {
+      color: #fff;
+      background: var(--blue);
+    }
+    .note {
+      background: var(--warn-bg);
+      border-left: 4px solid var(--warn-border);
+      border-radius: 4px;
+      padding: 10px 14px;
+      margin: 16px 0;
+    }
+  </style>
+</head>
+<body>
+  <h1>NX-OS Before/After Comparison</h1>
+  <p class="lead">
+    Compare a pre-change baseline with a post-change run from the same Cisco
+    NX-OS switch, and get a text summary, one diff per changed command, and an
+    HTML report of everything that differs.
+  </p>
+
+  <div class="links">
+    <a class="button primary" href="index.html">Back to Cisco Switch Precheck</a>
+    <a class="button" href="cisco-nxos-pre-change.html">NX-OS command reference</a>
+    <a class="button" href="https://github.com/christopherwhull/cisco-switch-precheck/blob/master/cisco-nxos-compare.sh">View script on GitHub</a>
+  </div>
+
+  <h2>Where It Fits</h2>
+  <ol>
+    <li><strong>Before the change:</strong> run <code>cisco-nxos-pre-change.sh</code> to collect a baseline.</li>
+    <li>Make the change.</li>
+    <li><strong>After the change:</strong> run <code>cisco-nxos-pre-change.sh</code> again against the same switch.</li>
+    <li><strong>Compare:</strong> run <code>cisco-nxos-compare.sh</code> on the two report directories.</li>
+  </ol>
+  <p>
+    The comparison runs entirely on your workstation, against report files you
+    already have. It <strong>does not connect to the switches</strong>.
+  </p>
+
+  <h2>Requirements</h2>
+  <ul>
+    <li>Bash</li>
+    <li><code>diff</code> (standard on Linux, macOS, WSL and Git Bash)</li>
+    <li>Two report directories from <code>cisco-nxos-pre-change.sh</code> that include the same switch</li>
+  </ul>
+
+  <h2>Usage</h2>
+  <pre><code>chmod 750 cisco-nxos-compare.sh
+./cisco-nxos-compare.sh [options] &lt;before-report&gt; &lt;after-report&gt;</code></pre>
+  <p>
+    Each report argument is a timestamped directory written by the pre-change
+    script, for example <code>/tmp/reports/20261214-080000</code>.
+  </p>
+
+  <h3>Examples</h3>
+  <pre><code># Compare the before and after runs (single switch in each report)
+./cisco-nxos-compare.sh /tmp/reports/20261214-080000 /tmp/reports/20261214-120000
+
+# Reports contain several switches: choose which one to compare
+./cisco-nxos-compare.sh -s core-sw1.example.com \
+  /tmp/reports/20261214-080000 /tmp/reports/20261214-120000
+
+# Write the comparison somewhere other than ./nxos-comparison
+./cisco-nxos-compare.sh -o /tmp/nxos-compare \
+  /tmp/reports/20261214-080000 /tmp/reports/20261214-120000</code></pre>
+
+  <h2>Options</h2>
+  <table>
+    <thead>
+      <tr><th>Option</th><th>Description</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><code>-s &lt;switch&gt;</code></td><td>Switch directory name to compare, as it appears inside both reports. Needed when a report contains more than one switch.</td></tr>
+      <tr><td><code>-o &lt;directory&gt;</code></td><td>Base output directory. Default: <code>./nxos-comparison</code> (relative to where you run it)</td></tr>
+      <tr><td><code>-h</code></td><td>Display script help</td></tr>
+    </tbody>
+  </table>
+
+  <div class="note">
+    <strong>One switch per run.</strong> Without <code>-s</code>, the script
+    compares the <em>first</em> switch directory (in alphabetical order) that
+    exists in both reports, and ignores the rest. For multi-switch reports, run
+    it once per switch with <code>-s</code>.
+  </div>
+
+  <h2>What the Script Does</h2>
+  <ol>
+    <li>Checks both report directories exist and finds the same switch directory in each.</li>
+    <li>Lists every file in the before and after switch directories, including <code>modules/module-&lt;slot&gt;/</code> files.</li>
+    <li>For each file:
+      <ul>
+        <li><strong>CHANGED</strong> &mdash; in both, but different: writes a unified diff.</li>
+        <li><strong>REMOVED</strong> &mdash; in the before report only (for example, a module that is now missing).</li>
+        <li><strong>ADDED</strong> &mdash; in the after report only (for example, a new module).</li>
+      </ul>
+    </li>
+    <li>Writes <code>summary.txt</code> with one line per difference and totals.</li>
+    <li>Writes <code>comparison.html</code> with the summary and every diff, ready to open in a browser or attach to a change record.</li>
+  </ol>
+
+  <h2>Output</h2>
+  <p>Each run writes a new timestamped folder:</p>
+  <pre><code>./nxos-comparison/
+└── &lt;switch&gt;-&lt;YYYYMMDD-HHMMSS&gt;/
+    ├── summary.txt
+    ├── comparison.html
+    └── diff-&lt;file&gt;.diff        one per CHANGED file</code></pre>
+  <p>
+    Diff file names flatten sub-folders with dashes, so
+    <code>modules/module-1/show_module_1.txt</code> becomes
+    <code>diff-modules-module-1-show_module_1.txt.diff</code>.
+  </p>
+  <p>Example <code>summary.txt</code> (illustrative):</p>
+  <pre><code>Cisco NX-OS Before/After Comparison
+Generated : 2026-12-14 12:05:31 CST
+Switch    : core-sw1.example.com
+Before    : /tmp/reports/20261214-080000/core-sw1.example.com
+After     : /tmp/reports/20261214-120000/core-sw1.example.com
+Report    : /home/admin/nxos-comparison/core-sw1.example.com-20261214-120531
+
+CHANGED show_interface_status.txt
+CHANGED show_ip_route_vrf_all.txt
+ADDED modules/module-3/show_module_3.txt (missing before, present after)
+
+Summary
+Changed  : 2
+Added    : 1
+Removed  : 0
+Total    : 3</code></pre>
+  <p>When it finishes, the script prints the paths of the report folder, <code>summary.txt</code> and <code>comparison.html</code>.</p>
+
+  <h2>Reading the Results</h2>
+  <ul>
+    <li>
+      <strong>Expect some noise.</strong> Output that changes on its own &mdash;
+      uptime, interface counters and error counters, ARP and MAC tables, route
+      ages, filesystem free space &mdash; will show as CHANGED even when nothing
+      went wrong. Focus on interface state, routing, module status and
+      configuration differences.
+    </li>
+    <li>
+      <strong>Exit code is not a pass/fail.</strong> The script exits
+      <code>0</code> whenever it produces a report, whether or not differences
+      were found. Check the totals in <code>summary.txt</code>.
+    </li>
+    <li>
+      <strong>Treat the output as sensitive.</strong> Diffs can include SNMP
+      community strings and logging configuration from the reports. Output uses
+      <code>umask 027</code>; keep it in a restricted location.
+    </li>
+  </ul>
+
+  <h2>Exit Codes</h2>
+  <table>
+    <thead>
+      <tr><th>Code</th><th>Meaning</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><code>0</code></td><td>Comparison written (with or without differences), or help shown with <code>-h</code>.</td></tr>
+      <tr><td><code>1</code></td><td>Unknown option or missing option value; not exactly two report directories; a report directory not found; no matching switch in both reports; <code>diff</code> not found; or output folder could not be created.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Documentation</h2>
+  <ul>
+    <li><a href="index.html">Cisco Switch Precheck overview</a></li>
+    <li><a href="cisco-nxos-pre-change.html">NX-OS commands issued by the pre-change script</a></li>
+    <li><a href="https://github.com/christopherwhull/cisco-switch-precheck/blob/master/README.md">README on GitHub</a></li>
+  </ul>
+</body>
+</html>
