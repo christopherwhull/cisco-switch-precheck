@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cisco Switch Precheck</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --navy: #1f3864;
+      --blue: #285ea8;
+      --border: #d1d9e0;
+      --surface: #f6f8fa;
+      --text: #1f2328;
+    }
+    body {
+      max-width: 960px;
+      margin: 32px auto;
+      padding: 0 24px 48px;
+      color: var(--text);
+      background: #fff;
+      font: 16px/1.6 -apple-system, "Segoe UI", Calibri, Helvetica, Arial, sans-serif;
+    }
+    h1, h2, h3 { color: var(--navy); }
+    h1 { margin-bottom: 8px; }
+    h2 {
+      margin-top: 32px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid var(--border);
+    }
+    a { color: var(--blue); }
+    code, pre {
+      font-family: Consolas, "SFMono-Regular", Menlo, monospace;
+    }
+    code {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 1px 5px;
+    }
+    pre {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 14px 16px;
+      overflow-x: auto;
+    }
+    pre code {
+      background: none;
+      border: 0;
+      padding: 0;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 12px 0;
+    }
+    th, td {
+      text-align: left;
+      vertical-align: top;
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+    }
+    th { background: var(--surface); }
+    .lead {
+      max-width: 780px;
+      font-size: 18px;
+      color: #444;
+    }
+    .links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin: 18px 0 24px;
+    }
+    .button {
+      display: inline-block;
+      padding: 8px 14px;
+      border: 1px solid var(--blue);
+      border-radius: 6px;
+      text-decoration: none;
+      font-weight: 600;
+    }
+    .button.primary {
+      color: #fff;
+      background: var(--blue);
+    }
+  </style>
+</head>
+<body>
+  <h1>Cisco Switch Precheck</h1>
+  <p class="lead">
+    Collect a read-only pre-change baseline from one or more Cisco NX-OS switches.
+    The script supports chassis with multiple modules and records switch-wide and
+    module-specific output.
+  </p>
+
+  <div class="links">
+    <a class="button primary" href="cisco-nxos-pre-change.html">View NX-OS command reference</a>
+    <a class="button" href="https://github.com/christopherwhull/cisco-switch-precheck">View source on GitHub</a>
+  </div>
+
+  <h2>Requirements</h2>
+  <ul>
+    <li>Bash</li>
+    <li><code>ssh</code></li>
+    <li>An SSH key or another non-interactive authentication method</li>
+    <li>Network management access to each target switch</li>
+    <li>A management workstation, Linux host, or WSL/Git Bash environment that can reach the switches</li>
+  </ul>
+
+  <h2>Install</h2>
+  <p>Clone the repository on a management workstation:</p>
+  <pre><code>git clone https://github.com/christopherwhull/cisco-switch-precheck.git
+cd cisco-switch-precheck
+chmod 750 cisco-nxos-pre-change.sh</code></pre>
+  <p>
+    Configure SSH on the workstation before running the script. The script does
+    not store or prompt for passwords. Confirm that key-based or agent-based SSH
+    access works:
+  </p>
+  <pre><code>ssh admin@switch1.example.com</code></pre>
+  <p>Exit the switch after confirming access, then run the script from the workstation.</p>
+
+  <h2>Where It Runs</h2>
+  <p>
+    The script runs locally on a management workstation or Linux host. It
+    <strong>does not need to be uploaded to or installed on the Cisco switches</strong>.
+  </p>
+
+  <h2>Usage</h2>
+  <pre><code>chmod 750 cisco-nxos-pre-change.sh
+./cisco-nxos-pre-change.sh switch1.example.com switch2.example.com
+
+# Specify an SSH username, port, and output directory
+./cisco-nxos-pre-change.sh -u admin -p 22 -o /tmp/nxos-baseline \
+  switch1.example.com switch2.example.com</code></pre>
+
+  <p>
+    The script enables SSH <code>BatchMode=yes</code>, so it does not prompt for
+    an SSH password. Authentication must be available through an SSH agent or a
+    configured key.
+  </p>
+
+  <h2>Options</h2>
+  <table>
+    <thead>
+      <tr><th>Option</th><th>Description</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><code>-o &lt;directory&gt;</code></td><td>Base output directory. Default: <code>./nxos-pre-change</code></td></tr>
+      <tr><td><code>-u &lt;username&gt;</code></td><td>SSH username. Default: the current local user</td></tr>
+      <tr><td><code>-p &lt;port&gt;</code></td><td>SSH port. Default: <code>22</code></td></tr>
+      <tr><td><code>-h</code></td><td>Display script help</td></tr>
+    </tbody>
+  </table>
+
+  <h2>What the Script Does</h2>
+  <p>
+    The script performs an SSH-based, read-only pre-change baseline. It does not
+    modify switch configuration and does not install software on the switches.
+  </p>
+  <ol>
+    <li>Creates a timestamped report directory.</li>
+    <li>Connects to each target through SSH in non-interactive batch mode.</li>
+    <li>Runs read-only NX-OS <code>show</code> commands.</li>
+    <li>Detects numeric module slots from <code>show module</code>.</li>
+    <li>Collects module-specific status, environment, and diagnostic output.</li>
+    <li>Writes command failures to <code>summary.txt</code>.</li>
+    <li>Creates a timestamped <code>.tar.gz</code> archive when <code>tar</code> is available.</li>
+  </ol>
+
+  <h2>Output</h2>
+  <p>Output is written below <code>./nxos-pre-change/&lt;timestamp&gt;/</code> by default.</p>
+  <pre><code>nxos-pre-change/
+└── &lt;timestamp&gt;/
+    ├── summary.txt
+    └── &lt;switch-hostname&gt;/
+        ├── show_*.txt
+        └── modules/
+            └── module-&lt;slot&gt;/
+                ├── show_module_&lt;slot&gt;.txt
+                ├── show_module_&lt;slot&gt;_status.txt
+                ├── show_module_&lt;slot&gt;_details.txt
+                ├── show_environment_module_&lt;slot&gt;.txt
+                └── show_diagnostic_result_module_&lt;slot&gt;.txt</code></pre>
+
+  <h2>Documentation</h2>
+  <ul>
+    <li><a href="cisco-nxos-pre-change.html">NX-OS commands issued by the script</a></li>
+    <li><a href="https://github.com/christopherwhull/cisco-switch-precheck/blob/master/README.md">README on GitHub</a></li>
+  </ul>
+</body>
+</html>

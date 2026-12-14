@@ -10,6 +10,43 @@ module-specific output.
 - `ssh`
 - SSH key or another non-interactive authentication method
 - Network management access to each target switch
+- A management workstation, Linux host, or WSL/Git Bash environment that can reach the switches
+
+## Install
+
+Clone the repository on a management workstation:
+
+```bash
+git clone https://github.com/christopherwhull/cisco-switch-precheck.git
+cd cisco-switch-precheck
+chmod 750 cisco-nxos-pre-change.sh
+```
+
+Configure SSH for the management workstation first. The script does not store
+or prompt for passwords. Confirm that key-based or agent-based SSH works:
+
+```bash
+ssh admin@switch1.example.com
+```
+
+Exit the switch after confirming access. The script can then be run from the
+workstation with the same SSH configuration.
+
+## What the Script Does
+
+The script runs locally on a management workstation or Linux host. It does not
+need to be uploaded to or installed on the Cisco switches.
+
+For each target, it:
+
+1. Opens an SSH connection to the NX-OS CLI.
+2. Sends `terminal length 0` to disable paged output.
+3. Runs a set of read-only `show` commands.
+4. Reads `show module` to detect numeric module slots.
+5. Runs module-specific status, environment, and diagnostic commands.
+6. Saves each command's output to a text file.
+7. Records collection failures in `summary.txt`.
+8. Creates a timestamped `.tar.gz` archive when `tar` is available.
 
 ## Usage
 
@@ -41,4 +78,4 @@ The browser-friendly command documentation is in
 [`docs/cisco-nxos-pre-change.html`](docs/cisco-nxos-pre-change.html).
 
 GitHub Pages:
-<https://christopherwhull.github.io/cisco-switch-precheck/cisco-nxos-pre-change.html>
+<https://christopherwhull.github.io/cisco-switch-precheck/>
